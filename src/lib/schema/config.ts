@@ -12,6 +12,20 @@ export const CONFIG_VERSION = 2;
 const GradientSchema = z.array(z.string());
 
 export const SITE_LAYOUTS = ["tabs", "sidebar", "onepage", "bento", "linkinbio", "masonry", "profile"] as const;
+export const MOBILE_NAVS = ["menu", "bottom"] as const;
+/**
+ * The banner's choices, exported so the showcase test can check that some page shows each one
+ * (tests/unit/config.test.ts): a new option fails the tests until the showcase has it.
+ */
+export const BANNER_CHOICES = {
+  title: ["name", "logo", "both"],
+  arrangement: ["stacked", "inline"],
+  titlePosition: ["left", "center", "right"],
+  tabsPosition: ["left", "center", "right"],
+  scroll: ["tabs", "hide", "all"],
+  themeSwitch: ["floating", "banner"],
+  languagePicker: ["banner", "bottom-right", "bottom-left", "top-right", "top-left", "footer"],
+} as const;
 export type SiteLayout = (typeof SITE_LAYOUTS)[number];
 
 export const EffectsSchema = z.object({
@@ -124,7 +138,7 @@ export const LayoutSchema = z.object({
     .optional()
     .meta({ title: "Tab shown in the column", ui: "tab", description: "Its widgets stay beside the other tabs, e.g. a profile card and socials. Not set = no column", showIf: { site: ["profile"] } }),
   mobileNav: z
-    .enum(["menu", "bottom"])
+    .enum(MOBILE_NAVS)
     .default("menu")
     .meta({
       title: "Tabs on phones",
@@ -144,7 +158,7 @@ export const LayoutSchema = z.object({
  */
 const bannerFields = {
   title: z
-    .enum(["name", "logo", "both"])
+    .enum(BANNER_CHOICES.title)
     .default("name")
     .meta({ title: "Title", labels: { name: "Name", logo: "Logo", both: "Logo and name" } }),
   logo: z.string().optional().meta({ title: "Logo", ui: "image", description: "A transparent background works best. Without one the name is shown", showIf: { title: ["logo", "both"] } }),
@@ -159,15 +173,15 @@ const bannerFields = {
   showTagline: z.boolean().default(true).meta({ title: "Show the tagline", description: "Off = only search engines and link previews see it. In one row it is hidden on phones and takes room from the tabs" }),
   /** `stacked` title, tagline, then the tabs · `inline` title and tabs in one row. */
   arrangement: z
-    .enum(["stacked", "inline"])
+    .enum(BANNER_CHOICES.arrangement)
     .default("stacked")
     .meta({ title: "Arrangement", labels: { stacked: "Title above tabs", inline: "One row" } }),
-  titlePosition: z.enum(["left", "center", "right"]).default("center").meta({ title: "Title position" }),
-  tabsPosition: z.enum(["left", "center", "right"]).default("center").meta({ title: "Tabs position" }),
+  titlePosition: z.enum(BANNER_CHOICES.titlePosition).default("center").meta({ title: "Title position" }),
+  tabsPosition: z.enum(BANNER_CHOICES.tabsPosition).default("center").meta({ title: "Tabs position" }),
   fullWidth: z.boolean().default(false).meta({ title: "Use the full screen width", description: "Off = as wide as the page's content" }),
   /** `tabs` the title scrolls away, the tabs stay · `hide` all of it hides scrolling down, returns scrolling up · `all` all of it stays. */
   scroll: z
-    .enum(["tabs", "hide", "all"])
+    .enum(BANNER_CHOICES.scroll)
     .default("tabs")
     .meta({
       title: "While scrolling",
@@ -175,11 +189,11 @@ const bannerFields = {
       description: "Keep tabs = only the title scrolls away. Hide all = the banner leaves when scrolling down and comes back when scrolling up",
     }),
   themeSwitch: z
-    .enum(["floating", "banner"])
+    .enum(BANNER_CHOICES.themeSwitch)
     .default("floating")
     .meta({ title: "Light/dark switch", labels: { floating: "Floating", banner: "In the banner" }, description: "Floating = fixed at the bottom right of the window" }),
   languagePicker: z
-    .enum(["banner", "bottom-right", "bottom-left", "top-right", "top-left", "footer"])
+    .enum(BANNER_CHOICES.languagePicker)
     .default("banner")
     .meta({
       title: "Language picker",
@@ -265,6 +279,10 @@ export const PageSchema = z.object({
     .meta({ title: "Address", description: "The page is at /<address>, e.g. about or about/colophon (under another page). Lowercase letters, numbers and dashes" }),
   title: z.string().min(1).meta({ translate: true, title: "Title", description: "Shown in the browser tab and in the editor's site map" }),
   description: z.string().optional().meta({ translate: true, title: "Description", ui: "textarea", description: "For search engines and link previews. Empty = the site's tagline" }),
+  unpublished: z
+    .boolean()
+    .optional()
+    .meta({ title: "Unpublished", description: "Visitors get “page not found” at its address; it stays here and in the preview with everything on it. Takes effect when you publish" }),
   tabs: z.array(TabSchema).default([]),
   /** This page's own settings groups (see PageSettingsSchema). */
   settings: PageSettingsSchema.optional(),

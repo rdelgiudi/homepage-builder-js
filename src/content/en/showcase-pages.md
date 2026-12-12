@@ -1,8 +1,8 @@
 # Pages
 
-This site has more than one page. The homepage is the [showcase](/), with every widget type; this page and the [projects page](/projects) are linked from it with a **Links** widget.
+This site has many pages. The [homepage](/) is a short tour; every widget has a tab on one of the [widget pages](/widgets), and every look (banner, titles, layouts, backgrounds, effects) has a page in the [Looks gallery](/looks). This page and the [projects page](/projects) are linked from the homepage with a **Links** widget.
 
-Links inside markdown files count too: the [colophon](/about/colophon) is only linked from this file, and the editor still knows visitors can reach it (homepage → about → about/colophon).
+Links inside markdown files count too: the editor reads this file's link to the [colophon](/about/colophon) when it works out which pages visitors can reach.
 
 ## Same site, different settings
 

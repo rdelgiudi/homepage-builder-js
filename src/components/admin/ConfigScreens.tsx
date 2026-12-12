@@ -5,6 +5,7 @@ import type { BannerConfig, BannerOptions, HomepageConfig, LayoutConfig, PageSet
 import { HOME, groupValue, pagePath, pageSettings, pageView, sitePages, withPageSetting, withSiteGroup } from "@/lib/pages";
 import SchemaForm, { TabChoices } from "./SchemaForm";
 import { formSchemas, type JsonSchema } from "./schemas";
+import { PagePicker } from "./PagesPanel";
 import { useAdmin } from "./store";
 import { api } from "./api";
 import { ignoredBannerSettings, withPhoneBanner, type BannerScreens } from "@/lib/banner";
@@ -170,13 +171,7 @@ export function ScopeBar({ scope, shown, onScope }: ScreenProps) {
         </button>
       </div>
       {page && pages.length > 1 && (
-        <select className="adm-input" aria-label="Page" value={scope.id} onChange={(e) => onScope({ pageId: e.target.value })}>
-          {pages.map((p) => (
-            <option key={p.id || "home"} value={p.id}>
-              {p.title} ({pagePath(p.slug)})
-            </option>
-          ))}
-        </select>
+        <PagePicker pages={pages.map((p) => ({ ...p, description: config.pages.find((x) => x.id === p.id)?.description }))} currentId={scope.id} onPick={(id) => onScope({ pageId: id })} />
       )}
       <p className="adm-scope-note">
         {page ? (

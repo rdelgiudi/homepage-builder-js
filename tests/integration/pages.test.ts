@@ -10,6 +10,13 @@ const config = {
   homeSettings: { counters: { viewers: false, visitors: false } },
   pages: [
     {
+      id: "page-hidden",
+      slug: "hidden",
+      title: "Hidden page",
+      unpublished: true,
+      tabs: [{ id: "hidden-main", label: "Main", sections: [{ id: "hidden-text", type: "text", content: "Secret page words" }] }],
+    },
+    {
       id: "page-deeper",
       slug: "more/deeper",
       title: "Deeper",
@@ -92,6 +99,13 @@ describe("pages", () => {
   it("answers unknown addresses with the not-found page", async () => {
     const html = rendered(await (await fetch(server.url + "/nope")).text());
     assert.doesNotMatch(html, /Only on the second page|More things/);
+  });
+
+  it("answers an unpublished page with the not-found page, and still shows it in the preview", async () => {
+    const res = await fetch(server.url + "/hidden");
+    const html = rendered(await res.text());
+    assert.doesNotMatch(html, /Secret page words|Hidden page/);
+    assert.match((await admin.json("/admin/preview/hidden")).text, /Secret page words/);
   });
 
   it("widgets on a page work like on the homepage: polls, overlays", async () => {

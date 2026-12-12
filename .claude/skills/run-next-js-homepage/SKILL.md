@@ -98,7 +98,7 @@ npm run test:integration  # rebuilds .next: stop the dev server first
 - **The dev server edits the real `src/content/`** (only `DATA_DIR` is throwaway). Test content screens inside a throwaway folder (e.g. `zz-run-test`) and delete it with `s.api("/api/admin/content?folder=zz-run-test", { method: "DELETE" })`.
 - **`pkill -f "node websocket-server.js"` kills your own shell**, because the pattern matches the command line running it. Stop servers by port (`lsof -ti:3123 -sTCP:LISTEN | xargs -r kill`).
 - Several `page.getByRole("button", { name: "Rename / move" })` exist on the Content screen (the selected folder's and the file's). Scope locators to `.adm-editor-bar` / `.adm-folder-bar`.
-- `homepage.json` in this repo is the widget showcase ("Lorem Ipsum"). Tab ids are `start`, `content`, `live`, `gaming`, `community`.
+- `homepage.json` in this repo may be the owner's own site, not the showcase. The showcase (`src/config/homepage.showcase.json`, "Lorem Ipsum") has homepage tabs `start` and `tour`; its widgets are on the `/widgets/*` pages (e.g. `/widgets/live?tab=weather`), its looks on `/looks/*`.
 
 ## Troubleshooting
 

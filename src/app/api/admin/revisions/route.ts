@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { readJson, withAdmin } from "@/lib/admin/auth";
 import { audit, getRevision, listRevisions, saveDraft } from "@/lib/admin/store";
 import { parseConfig } from "@/lib/schema/parse";
+import { getConfig } from "@/lib/config";
+import type { HomepageConfig } from "@/lib/schema/config";
+import { pageHistory, pageState, type Revision } from "@/lib/page-changes";
 
 export const dynamic = "force-dynamic";
 
@@ -18,8 +21,42 @@ function summarize(content: string) {
   }
 }
 
-/** Earlier versions of homepage.json, newest first. Each was live until the next publish. */
-export const GET = withAdmin(async () => {
+/** Parsed revisions by id. A revision never changes, so each is parsed once per process. */
+const parsed = new Map<number, HomepageConfig | null>();
+function parsedRevisions(): Revision[] {
+  return listRevisions().flatMap((r) => {
+    if (!parsed.has(r.id)) {
+      let config: HomepageConfig | null = null;
+      try {
+        // Lenient on purpose: old files lack newer fields, and both sides get the same defaults.
+        config = parseConfig(JSON.parse(r.content)).config;
+      } catch {}
+      parsed.set(r.id, config);
+    }
+    const config = parsed.get(r.id);
+    return config ? [{ id: r.id, at: r.created_at, config }] : [];
+  });
+}
+
+/**
+ * Earlier versions of homepage.json, newest first. Each was live until the next publish.
+ * `?page=<id>`: that page's history instead (the publishes that changed it, lib/page-changes.ts);
+ * with `&revision=<n>` also the page as it was in that version, for restoring it into the draft.
+ */
+export const GET = withAdmin(async (request) => {
+  const url = new URL(request.url);
+  const page = url.searchParams.get("page");
+  if (page !== null) {
+    const revisions = parsedRevisions();
+    const wanted = url.searchParams.get("revision");
+    if (wanted !== null) {
+      const state = revisions.find((r) => r.id === Number(wanted))?.config;
+      const old = state && pageState(state, page);
+      if (!old) return NextResponse.json({ error: "That version of the page is no longer kept." }, { status: 404 });
+      return NextResponse.json({ page: old });
+    }
+    return NextResponse.json({ history: pageHistory(revisions, getConfig(), page), kept: revisions.length });
+  }
   return NextResponse.json({
     revisions: listRevisions().map((r) => ({ id: r.id, createdAt: r.created_at, note: r.note, bytes: r.content.length, ...summarize(r.content) })),
   });

@@ -251,7 +251,14 @@ export default function PreviewPane({
   return (
     <section className="adm-preview" aria-label="Preview">
       <div className="adm-preview-bar">
-        <span className="adm-muted">{hasDraft ? "Preview of your draft" : "Preview — same as the live site"}</span>
+        <span className="adm-muted">
+          {hasDraft ? "Preview of your draft" : "Preview — same as the live site"}
+          {config.pages.some((p) => p.slug === target.page && p.unpublished) && (
+            <span className="adm-tag is-draft adm-preview-offline" title="Visitors get “page not found” at this address">
+              unpublished page: only you see it
+            </span>
+          )}
+        </span>
         <div className="adm-preview-tools">
           {config.languages.translations.length > 0 && (
             <select className="adm-input" aria-label="Preview language" value={lang} onChange={(e) => onLang(e.target.value)}>

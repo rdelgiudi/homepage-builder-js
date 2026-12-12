@@ -49,6 +49,16 @@ describe("pages: site map", () => {
     assert.equal(siteMap(site({ "": ["https://other.site/page-2"] }), {}, ["my.site"]).reachable.has("page-2"), false);
   });
 
+  it("an unpublished page is out of reach on purpose: not reported, no way through, links to it flagged", () => {
+    const config = site({ "": ["/page-2"], "page-2": ["/page-3"] });
+    const off = { ...config, pages: config.pages.map((p) => (p.slug === "page-2" ? { ...p, unpublished: true } : p)) };
+    const map = siteMap(off);
+    assert.ok(!map.reachable.has("page-2"));
+    // Page 3 is linked only from the unpublished page 2, so visitors can't get there.
+    assert.deepEqual(map.unreachable.map((p) => p.slug), ["page-3"]);
+    assert.deepEqual(map.offline.map((l) => `${l.from}→${l.to}`), ["→page-2"]);
+  });
+
   it("reports links to pages that don't exist", () => {
     const map = siteMap(site({ "": ["/page-2", "/gone"] }));
     assert.deepEqual(map.broken.map((l) => l.href), ["/gone"]);

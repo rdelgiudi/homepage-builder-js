@@ -5,7 +5,7 @@ import path from "node:path";
 import { migrateConfig } from "@/lib/schema/migrate";
 import { parseConfig, strictParseConfig } from "@/lib/schema/parse";
 import { allSections, markdownLinks, siteMap } from "@/lib/pages";
-import { PAGE_SETTING_GROUPS } from "@/lib/schema/config";
+import { BACKGROUND_TYPES, BANNER_CHOICES, MOBILE_NAVS, PAGE_SETTING_GROUPS, PARTICLE_EFFECTS, SITE_LAYOUTS } from "@/lib/schema/config";
 import { SectionSchema, widgetMetas } from "@/widgets/meta";
 
 type Obj = Record<string, unknown>;
@@ -221,9 +221,64 @@ describe("showcase config (src/config/homepage.showcase.json)", () => {
     assert.ok(config.pages.length >= 2, "the showcase has example pages");
     assert.deepEqual(map.unreachable.map((p) => p.slug), []);
     assert.deepEqual(map.broken.map((l) => l.href), []);
-    // One page is linked only from a markdown file: that counts.
-    // The colophon is nested under About (/about/colophon) and linked only from that markdown file.
-    assert.equal(map.parent.get("about/colophon"), "about");
+    // Enough pages, nested up to the depth limit, to show the Pages screen's search, filters and tree.
+    assert.ok(config.pages.length >= 20, "the showcase shows a site with many pages");
+    assert.ok(config.pages.some((p) => p.slug.split("/").length === 3), "a page three levels deep");
+    // One unpublished page, and nothing on a live page links to it (that would be a warning).
+    assert.deepEqual(config.pages.filter((p) => p.unpublished).map((p) => p.slug), ["drafts/redesign"]);
+    assert.deepEqual(map.offline, []);
+    // Links inside markdown files count: About's file links the colophon (nested under About).
     assert.ok(map.links.some((l) => l.to === "about/colophon" && l.file === "showcase-pages.md"));
+  });
+});
+
+/**
+ * The showcase shows every feature, each on a page of its own (the Looks gallery) or a small tab (the
+ * widget pages). The lists come from the schema, so a new layout, banner option, background or effect
+ * fails here until a showcase page shows it (see "Keeping the showcase complete" in AGENTS.md).
+ */
+describe("the showcase shows every option", () => {
+  const config = strictParseConfig(JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../../src/config/homepage.showcase.json"), "utf-8"))).config!;
+  const looks = [{ ...config }, ...config.pages.map((p) => p.settings ?? {})];
+  const missing = (shown: unknown[], all: readonly unknown[]) => all.filter((v) => !shown.includes(v));
+
+  it("every site layout and phone navigation", () => {
+    assert.deepEqual(missing(looks.flatMap((s) => (s.layout ? [s.layout.site] : [])), SITE_LAYOUTS), []);
+    assert.deepEqual(missing(looks.flatMap((s) => (s.layout ? [s.layout.mobileNav] : [])), MOBILE_NAVS), []);
+  });
+
+  it("every banner choice, and a page with its own phone banner", () => {
+    const banners = looks.flatMap((s) => (s.banner ? [s.banner, ...(s.banner.phone ? [s.banner.phone] : [])] : []));
+    // The language picker needs languages, which the showcase leaves out for now.
+    const skip = new Set(["languagePicker"]);
+    for (const [key, values] of Object.entries(BANNER_CHOICES)) {
+      if (skip.has(key)) continue;
+      assert.deepEqual(missing(banners.map((b) => (b as Record<string, unknown>)[key]), values), [], `banner.${key}`);
+    }
+    assert.ok(looks.some((s) => s.banner?.phone), "a page with its own phone banner");
+  });
+
+  it("every background type and particle effect", () => {
+    const backgrounds = looks.flatMap((s) => (s.background ? [s.background] : []));
+    // A video needs a file that can be relied on; uploads are not part of the repo.
+    assert.deepEqual(missing(backgrounds.map((b) => b.base.type), BACKGROUND_TYPES), ["video"]);
+    assert.deepEqual(missing(backgrounds.map((b) => b.effect.type), PARTICLE_EFFECTS), []);
+  });
+
+  it("the effects that are off by default are on somewhere", () => {
+    const effects = looks.flatMap((s) => (s.effects ? [s.effects] : []));
+    for (const key of ["mouseTrail", "widgetFrame"] as const) assert.ok(effects.some((e) => e[key]), key);
+  });
+
+  it("a tab of each arrangement, a tab with its own background, and pages with no tabs visible", () => {
+    const tabs = [...config.tabs, ...config.pages.flatMap((p) => p.tabs)];
+    assert.ok(tabs.some((t) => t.layout === "grid") && tabs.some((t) => t.layout === "stack"));
+    assert.ok(tabs.some((t) => t.background));
+    const single = config.pages.filter((p) => p.tabs.length === 1 && ["onepage", "linkinbio"].includes(p.settings?.layout?.site ?? ""));
+    assert.ok(single.length >= 2, "One page and Link in bio with a single tab show no tab navigation");
+  });
+
+  it("no languages for now", () => {
+    assert.deepEqual(config.languages.translations, []);
   });
 });

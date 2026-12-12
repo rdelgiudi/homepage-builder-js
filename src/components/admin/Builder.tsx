@@ -32,13 +32,17 @@ import { COLUMNS, fitRow, packRows, placeInGrid, removeFromGrid, rowIds, setRowS
 import { arrangeOf, gridOptions, ignoredTabSettings, isGridTab as isGridTabIn, pinnedTabId } from "@/lib/layouts";
 import { PREVIEW_DROP, type PreviewDropState } from "./PreviewPane";
 import { HOME, allIds, allSections, findPage, findPageBySlug, moveAddress, pageOf, pageView, pagePath, sitePages, withPageTabs, type PageLink } from "@/lib/pages";
-import { PAGE_DROP, PageInspector, PagesOutline } from "./PagesPanel";
+import { PageInspector, PagePicker, PagesList } from "./PagesPanel";
+import { searchPages } from "./page-search";
 import { useSiteMap } from "./useSiteMap";
 import { PREVIEW_MOVE, SECTION_DRAG, pickTarget, placeInList, previewCandidates, sideFor, type Point, type PreviewHit } from "./preview-drop";
 
 /** A row is selected through any of its widgets' ids (rows have no id of their own). */
-type Selection = { kind: "tab" | "section" | "row" | "page"; id: string } | null;
+type Selection = { kind: "tab" | "section" | "row"; id: string } | null;
 type Obj = Record<string, unknown>;
+
+/** From this many pages on, the widget inspector's "Move to page / tab" list gets a filter box. */
+const MOVE_FILTER_FROM = 8;
 
 // Drag ids are prefixed so one DndContext can tell tabs, sections and palette items apart.
 const TAB = "tab:";
@@ -300,11 +304,17 @@ function gridStatus(hover: GridHover, sections: Section[], defaultSpan: number):
 
 /**
  * The builder's two panels (outline on the left, inspector on the right) plus the tab the
- * preview should show. Returned as pieces so the shell can keep the preview mounted between them.
+ * preview should show, and the Pages screen's two panels (the list, the open page's settings),
+ * which share the page being edited. Returned as pieces so the shell can keep the preview
+ * mounted between them. `show` switches the shell to the builder or the Pages screen.
  */
-export function useBuilder(): {
+export function useBuilder(show: (screen: "builder" | "pages") => void): {
   outline: ReactNode;
   inspector: ReactNode;
+  /** Pages screen: every page, searchable, with the site-map warnings. */
+  pagesList: ReactNode;
+  /** Pages screen: settings of the page the builder and preview show. */
+  pageSettings: ReactNode;
   tabSlug: string;
   /** Wraps the whole work area (outline, preview, inspector) in the drag-and-drop context. */
   dnd: (children: ReactNode) => ReactNode;
@@ -331,6 +341,8 @@ export function useBuilder(): {
   const [dragging, setDragging] = useState<string | null>(null);
   // Grid tabs show the outline as a grid by default; the list stays available (and keyboard-sortable).
   const [listView, setListView] = useState(false);
+  // Filters the widget inspector's "Move to page / tab" list on sites with many pages.
+  const [moveQuery, setMoveQuery] = useState("");
   const [hover, setHover] = useState<GridHover | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
@@ -432,22 +444,6 @@ export function useBuilder(): {
     setPageId(toPage.id);
     setTabId(toTabId);
     setSelection({ kind: "section", id: sectionId });
-  };
-
-  /** A widget (or a palette item) dropped on a page in the Pages tree: to the end of that page's first tab. */
-  const dropOnPage = (dragged: string, targetId: string) => {
-    const target = findPage(site, targetId);
-    if (!target) return;
-    const view = pageView(site, targetId);
-    const pinned = pinnedTabId(view);
-    const first = view.tabs.find((t) => t.id !== pinned) ?? view.tabs[0];
-    if (!first) return setNotice(`${target.title} has no tab yet: add one first.`);
-    if (dragged.startsWith(SEC)) return moveSection(dragged.slice(SEC.length), first.id);
-    const item = newSection(site, first.id, dragged.slice(NEW.length));
-    updateSite((c) => withPageTabs(c, targetId, pageView(c, targetId).tabs.map((t) => (t.id === first.id ? { ...t, sections: [...t.sections, item] } : t))));
-    setPageId(targetId);
-    setTabId(first.id);
-    setSelection({ kind: "section", id: item.id });
   };
 
   /**
@@ -651,11 +647,6 @@ export function useBuilder(): {
       return;
     }
 
-    if (o.startsWith(PAGE_DROP)) {
-      if (a.startsWith(SEC) || a.startsWith(NEW)) dropOnPage(a, o.slice(PAGE_DROP.length));
-      return;
-    }
-
     if (a.startsWith(TAB) && o.startsWith(TAB)) {
       update((c) => {
         const from = c.tabs.findIndex((t) => TAB + t.id === a);
@@ -707,13 +698,13 @@ export function useBuilder(): {
 
   // --- pages ---
 
-  /** Opens a page in the builder; the preview follows. `settings` also shows its settings. */
-  const openPage = (id: string, settings = false) => {
+  /** Opens a page in the builder (and on the Pages screen); the preview follows. */
+  const openPage = (id: string) => {
     if (id !== pageId) {
       setPageId(id);
       setTabId(pageView(site, id).tabs[0]?.id ?? null);
+      setSelection(null);
     }
-    setSelection(settings ? { kind: "page", id } : null);
   };
 
   const addPage = () => {
@@ -729,7 +720,8 @@ export function useBuilder(): {
     updateSite((c) => ({ ...c, pages: [...c.pages, { id, slug, title, tabs: [{ id: firstTab, label: "Main", layout: "stack", sections: [] }] }] }));
     setPageId(id);
     setTabId(firstTab);
-    setSelection({ kind: "page", id });
+    setSelection(null);
+    show("pages");
   };
 
   const deletePage = (id: string) => {
@@ -793,6 +785,7 @@ export function useBuilder(): {
     setPageId(HOME);
     setTabId(homeTab ?? null);
     setSelection({ kind: "section", id: selectId });
+    show("builder");
   };
 
   /** Opens the page and widget a link is in. */
@@ -802,24 +795,55 @@ export function useBuilder(): {
     setPageId(from.id);
     setTabId(link.tabId);
     setSelection({ kind: "section", id: link.sectionId });
+    show("builder");
   };
+
+  // --- Pages screen ---
+
+  const pages = sitePages(site).map((p) => ({ ...p, description: site.pages.find((x) => x.id === p.id)?.description }));
+  const editWidgets = (id: string) => {
+    openPage(id);
+    show("builder");
+  };
+  const pagesList = (
+    <PagesList
+      site={site}
+      map={map}
+      checking={map.checking}
+      translations={map.translations}
+      currentId={pageId}
+      onOpen={openPage}
+      onEditWidgets={editWidgets}
+      onAdd={addPage}
+      onLinkFromHome={linkFromHome}
+      onShowLink={showLink}
+    />
+  );
+  const pageSettings = (
+    <PageInspector
+      key={pageId || "home"}
+      site={site}
+      map={map}
+      pageId={pageId}
+      onEdit={(fn) => editPage(pageId, fn)}
+      onAddress={(slug) => changeAddress(pageId, slug)}
+      onDelete={() => deletePage(pageId)}
+      onLinkFromHome={() => linkFromHome(pageId)}
+      onShowLink={showLink}
+      onEditWidgets={() => show("builder")}
+    />
+  );
 
   // --- outline ---
 
   const outline = (
     <>
-      <PagesOutline
-        map={map}
-        checking={map.checking}
-        translations={map.translations}
-        currentId={pageId}
-        settingsId={selection?.kind === "page" ? selection.id : null}
-        onOpen={(id) => openPage(id)}
-        onSettings={(id) => openPage(id, true)}
-        onAdd={addPage}
-        onLinkFromHome={linkFromHome}
-        onShowLink={showLink}
-      />
+      <div className="adm-page-pick">
+        <PagePicker pages={pages} currentId={pageId} onPick={openPage} label="Editing page" />
+        <button type="button" className="adm-btn is-small" onClick={() => show("pages")} title="Title, address, links and the list of every page">
+          Page settings
+        </button>
+      </div>
       <div className="adm-panel-head">
         <h2>{site.pages.length ? `Tabs on ${page.title}` : "Tabs"}</h2>
         <button type="button" className="adm-btn is-small" onClick={addTab}>
@@ -1039,23 +1063,10 @@ export function useBuilder(): {
       </>
     );
   };
+  const moveTargets = new Set(searchPages(pages, pages.length > MOVE_FILTER_FROM ? moveQuery : "").map((p) => p.id));
   const selectedRow = selection?.kind === "row" && tab && gridActive ? rowIds(tab.sections, selection.id, defaultSpan) : [];
 
-  if (selection?.kind === "page") {
-    inspector = (
-      <PageInspector
-        key={selection.id}
-        site={site}
-        map={map}
-        pageId={selection.id}
-        onEdit={(fn) => editPage(selection.id, fn)}
-        onAddress={(slug) => changeAddress(selection.id, slug)}
-        onDelete={() => deletePage(selection.id)}
-        onLinkFromHome={() => linkFromHome(selection.id)}
-        onShowLink={showLink}
-      />
-    );
-  } else if (selectedRow.length) {
+  if (selectedRow.length) {
     inspector = (
       <>
         <div className="adm-panel-head">
@@ -1179,11 +1190,25 @@ export function useBuilder(): {
           )}
           <OverlayLink id={selectedSection.id} live={allSections(published).some((x) => x.id === selectedSection.id)} />
           {sitePages(site).reduce((n, p) => n + p.tabs.length, 0) > 1 && (
-            <label className="adm-field">
-              <span className="adm-label">{site.pages.length ? "Move to page / tab" : "Move to tab"}</span>
-              <select className="adm-input" value={tab.id} onChange={(e) => moveSection(selectedSection.id, e.target.value)}>
+            <div className="adm-field">
+              <label className="adm-label" htmlFor="adm-move-to">
+                {site.pages.length ? "Move to page / tab" : "Move to tab"}
+              </label>
+              {pages.length > MOVE_FILTER_FROM && (
+                <input
+                  type="search"
+                  className="adm-input"
+                  aria-label="Filter the pages to move to"
+                  placeholder="Filter pages…"
+                  value={moveQuery}
+                  spellCheck={false}
+                  onChange={(e) => setMoveQuery(e.target.value)}
+                />
+              )}
+              <select id="adm-move-to" className="adm-input" value={tab.id} onChange={(e) => moveSection(selectedSection.id, e.target.value)}>
                 {site.pages.length
-                  ? sitePages(site).map((p) => (
+                  ? // The widget's own page stays listed, so the select always shows where it is.
+                    pages.filter((p) => p.id === pageId || moveTargets.has(p.id)).map((p) => (
                       <optgroup key={p.id || "home"} label={`${p.title} (${pagePath(p.slug)})`}>
                         {p.tabs.map((t) => (
                           <option key={t.id} value={t.id}>
@@ -1198,8 +1223,7 @@ export function useBuilder(): {
                       </option>
                     ))}
               </select>
-              {site.pages.length > 0 && <span className="adm-hint">Or drag the widget onto a page in the Pages list.</span>}
-            </label>
+            </div>
           )}
           <div className="adm-actions">
             <button type="button" className="adm-btn" onClick={duplicate}>
@@ -1218,6 +1242,8 @@ export function useBuilder(): {
   return {
     outline,
     inspector,
+    pagesList,
+    pageSettings,
     dnd,
     tabSlug: tab && tab.id !== pinnedId ? slugify(tab.label) : "",
     previewTarget: { page: page.slug, tab: tab && tab.id !== pinnedId ? slugify(tab.label) : "" },

@@ -18,6 +18,8 @@ export interface SitePage {
   tabs: Tab[];
   /** Setting groups this page has of its own (unset groups follow the site's). */
   settings?: PageSettings;
+  /** Visitors get "page not found"; the editor and preview still show it. Never the homepage. */
+  unpublished?: boolean;
 }
 
 type Section = Tab["sections"][number];
@@ -30,7 +32,7 @@ export const pagePath = (slug: string) => (slug ? `/${slug}` : "/");
 export function sitePages(config: HomepageConfig): SitePage[] {
   return [
     { id: HOME, slug: HOME, title: "Home", tabs: config.tabs, settings: config.homeSettings },
-    ...config.pages.map((p) => ({ id: p.id, slug: p.slug, title: p.title, tabs: p.tabs, settings: p.settings })),
+    ...config.pages.map((p) => ({ id: p.id, slug: p.slug, title: p.title, tabs: p.tabs, settings: p.settings, ...(p.unpublished && { unpublished: true }) })),
   ];
 }
 
@@ -211,6 +213,7 @@ export interface TranslationLinks {
   code: string;
   unreachable: SitePage[];
   broken: PageLink[];
+  offline: PageLink[];
 }
 
 /**
@@ -224,6 +227,7 @@ export function translationLinks(original: SiteMap, translated: SiteMap, code: s
     code,
     unreachable: translated.unreachable.filter((p) => !known.has(p.slug)),
     broken: translated.broken.filter((l) => l.file && own.has(l.file)).map((l) => ({ ...l, lang: code })),
+    offline: translated.offline.filter((l) => l.file && own.has(l.file)).map((l) => ({ ...l, lang: code })),
   };
 }
 
@@ -239,6 +243,8 @@ export interface SiteMap {
   parent: Map<string, string>;
   /** Links to a page of this site that doesn't exist. */
   broken: PageLink[];
+  /** Links on published pages to an unpublished one: visitors get "page not found" there. */
+  offline: PageLink[];
 }
 
 /**
@@ -249,6 +255,8 @@ export interface SiteMap {
 export function siteMap(config: HomepageConfig, fileLinks: Record<string, string[]> = {}, ownHosts: readonly string[] = []): SiteMap {
   const pages = sitePages(config);
   const slugs = new Set(pages.map((p) => p.slug));
+  // Unpublished pages: visitors can't open them, so they are neither reached nor a way through.
+  const offline = new Set(pages.filter((p) => p.unpublished).map((p) => p.slug));
   const links: PageLink[] = [];
   for (const page of pages) {
     for (const tab of page.tabs) {
@@ -273,7 +281,7 @@ export function siteMap(config: HomepageConfig, fileLinks: Record<string, string
   while (queue.length) {
     const at = queue.shift()!;
     for (const l of links) {
-      if (l.from !== at || !slugs.has(l.to) || reachable.has(l.to)) continue;
+      if (l.from !== at || !slugs.has(l.to) || offline.has(l.to) || reachable.has(l.to)) continue;
       reachable.add(l.to);
       parent.set(l.to, at);
       queue.push(l.to);
@@ -283,9 +291,12 @@ export function siteMap(config: HomepageConfig, fileLinks: Record<string, string
     pages,
     links,
     reachable,
-    unreachable: pages.filter((p) => !reachable.has(p.slug)),
+    // An unpublished page is out of reach on purpose: not a problem to report.
+    unreachable: pages.filter((p) => !reachable.has(p.slug) && !offline.has(p.slug)),
     parent,
     broken: links.filter((l) => !slugs.has(l.to)),
+    // One per place (a markdown file can link the same page more than once).
+    offline: [...new Map(links.filter((l) => offline.has(l.to) && !offline.has(l.from)).map((l) => [`${l.sectionId}|${l.file ?? ""}|${l.to}`, l])).values()],
   };
 }
 

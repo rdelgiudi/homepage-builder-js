@@ -14,7 +14,7 @@ import { postDateLabel } from "@/widgets/posts/date";
 export default function PostView({ post, config, language, preview }: { post: Post; config: HomepageConfig; language: SiteLanguage; preview: boolean }) {
   const author = post.author || config.postAuthor.trim();
   // "Back" returns to the page and tab that list the posts.
-  const page = sitePages(config).find((p) => p.tabs.some((t) => t.sections.some((s) => s.type === "posts")));
+  const page = sitePages(config).find((p) => (preview || !p.unpublished) && p.tabs.some((t) => t.sections.some((s) => s.type === "posts")));
   const tab = page?.tabs.find((t) => t.sections.some((s) => s.type === "posts"));
   const back = page && tab ? `${pagePath(page.slug)}${tab !== page.tabs[0] ? `?tab=${tabSlug(tab)}` : ""}` : "/";
   return (

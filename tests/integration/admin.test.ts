@@ -130,6 +130,19 @@ describe("admin panel switched on", () => {
       assert.equal((data.revisions as unknown[]).length, 1);
       assert.equal((await admin.json("/api/admin/config/publish", { method: "POST", json: {} })).status, 400, "nothing left to publish");
     });
+
+    it("tells the homepage's history from the revisions, and serves its earlier version for restoring", async () => {
+      const { data } = await admin.json("/api/admin/revisions?page=");
+      const [entry] = data.history as { revisionId: number; changes: { text: string }[]; restorable: boolean }[];
+      assert.equal((data.history as unknown[]).length, 1);
+      assert.ok(entry.restorable);
+      assert.ok(entry.changes.some((c) => c.text.startsWith("Added Poll “Pasta?”")), JSON.stringify(entry.changes));
+      const old = await admin.json(`/api/admin/revisions?page=&revision=${entry.revisionId}`);
+      assert.equal(old.status, 200);
+      assert.ok(!JSON.stringify(old.data).includes("test-poll"), "the version before the publish");
+      assert.equal((await admin.json("/api/admin/revisions?page=&revision=99999")).status, 404);
+      assert.equal((await new Client(server.url).json("/api/admin/revisions?page=")).status, 401, "signed out");
+    });
   });
 
   describe("comment moderation", () => {

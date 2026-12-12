@@ -113,12 +113,12 @@ export function useSiteMap(config: HomepageConfig, publishedOriginal: string): C
     const hosts = host ? [host] : [];
     const map = siteMap(config, byLanguage[config.languages.original]?.links, hosts);
     // Still reading files: report nothing yet (every page counts as reachable meanwhile).
-    if (checking) return { ...map, unreachable: [], broken: [], reachable: new Set(map.pages.map((p) => p.slug)), checking, translations: [] };
+    if (checking) return { ...map, unreachable: [], broken: [], offline: [], reachable: new Set(map.pages.map((p) => p.slug)), checking, translations: [] };
     const translations = config.languages.translations.flatMap((t) => {
       const found = byLanguage[t.code];
       if (!t.enabled || !found?.own.size) return [];
       const problems = translationLinks(map, siteMap(config, found.links, hosts), t.code, found.own);
-      return problems.unreachable.length || problems.broken.length ? [problems] : [];
+      return problems.unreachable.length || problems.broken.length || problems.offline.length ? [problems] : [];
     });
     return { ...map, checking, translations };
   }, [config, byLanguage, host, checking]);

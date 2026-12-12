@@ -1671,7 +1671,7 @@ textarea.adm-input {
   margin: 0;
 }
 
-/* ---------- builder: pages (site map) ---------- */
+/* ---------- Pages screen (site map) ---------- */
 
 .adm-pages {
   margin-bottom: 4px;
@@ -1715,6 +1715,117 @@ textarea.adm-input {
 }
 .adm-broken .adm-link {
   text-align: left;
+}
+
+/* Pages screen: the heading, search and filters stay in view while the list scrolls under them. */
+.adm-pages-tools {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--a-panel);
+  border-bottom: 1px solid var(--a-line);
+  margin-bottom: 8px;
+}
+.adm-pages-tools h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.adm-pages-search {
+  display: grid;
+  gap: 8px;
+  padding: 0 14px 12px;
+}
+.adm-pages-filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+.adm-pages-filters .adm-seg button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* The page picker (builder outline, settings screens' scope bar). */
+.adm-page-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 14px 2px;
+}
+.adm-picker {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.adm-picker-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.adm-picker-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
+}
+.adm-picker-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--a-muted);
+  font-size: 11.5px;
+}
+.adm-picker-caret {
+  flex: none;
+  color: var(--a-muted);
+}
+.adm-picker-pop {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  width: max(100%, 280px);
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--a-line);
+  border-radius: var(--a-radius);
+  background: var(--a-raised);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.45);
+}
+.adm-picker-list {
+  max-height: min(340px, 50vh);
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.adm-picker-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.adm-picker-list li[aria-selected="true"] {
+  background: color-mix(in srgb, var(--a-accent) 18%, transparent);
+}
+.adm-picker-list li.is-current .adm-picker-title::after {
+  content: " ✓";
+  color: var(--a-accent);
+}
+.adm-picker-list li.adm-picker-none {
+  color: var(--a-muted);
+  cursor: default;
 }
 
 /* ---------- Header & layout / Background / Effects: what is being changed ---------- */
@@ -1954,4 +2065,93 @@ textarea.adm-input {
   width: auto;
   padding-block: 4px;
   font-size: 12.5px;
+}
+
+/* Pages screen: one page's history (PageHistory.tsx). */
+.adm-page-history {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--a-line);
+}
+.adm-page-history .adm-notice {
+  margin: 0;
+}
+.adm-history-entry {
+  padding: 8px 10px;
+  border: 1px solid var(--a-line);
+  border-radius: 6px;
+  background: var(--a-raised);
+}
+.adm-history-entry.is-draft {
+  border-color: color-mix(in srgb, var(--a-draft) 55%, transparent);
+}
+.adm-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.adm-changes {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 3px;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.adm-changes-more {
+  margin-top: 4px;
+  font-size: 12.5px;
+}
+
+/* Unpublished pages (visitors get "page not found"). */
+.adm-page-row.is-offline .adm-row-title,
+.adm-page-row.is-offline .adm-row-icon {
+  opacity: 0.55;
+}
+.adm-page-row .adm-tag.is-draft {
+  flex: none;
+  align-self: center;
+  padding: 0 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.adm-picker .adm-tag {
+  flex: none;
+  padding: 0 6px;
+  font-size: 10.5px;
+  line-height: 16px;
+}
+.adm-preview-offline {
+  margin-left: 8px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+.adm-page-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.adm-pages-filters {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.adm-pages-filter {
+  flex: 1;
+  min-width: 0;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.adm-pages-filters .adm-seg {
+  flex: none;
+}
+.adm-picker-title.is-offline {
+  opacity: 0.6;
+  font-style: italic;
 }

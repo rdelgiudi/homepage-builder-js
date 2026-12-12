@@ -18,7 +18,8 @@ const findPage = async ({ params, searchParams }: Props) => {
   const published = getConfig();
   const language = await requestLanguage(published, searchParams);
   const config = localize(published, language.current);
-  return { page: config.pages.find((p) => p.slug === slug), config, language };
+  // An unpublished page is a "not found" for visitors (the admin preview still shows it).
+  return { page: config.pages.find((p) => p.slug === slug && !p.unpublished), config, language };
 };
 
 export async function generateMetadata(props: Props): Promise<Metadata> {

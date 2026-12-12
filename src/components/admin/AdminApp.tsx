@@ -19,6 +19,7 @@ import { forgetFileLinks, useSiteMap } from "./useSiteMap";
 
 const SCREENS = [
   { id: "builder", label: "Builder" },
+  { id: "pages", label: "Pages" },
   { id: "header-layout", label: "Header & layout" },
   { id: "background", label: "Background" },
   { id: "effects", label: "Effects" },
@@ -33,7 +34,7 @@ const SCREENS = [
 type ScreenId = (typeof SCREENS)[number]["id"];
 
 /** Screens that edit the draft and therefore show the live preview. */
-const DRAFT_SCREENS: ScreenId[] = ["builder", "header-layout", "background", "effects", "languages"];
+const DRAFT_SCREENS: ScreenId[] = ["builder", "pages", "header-layout", "background", "effects", "languages"];
 
 const isScreen = (s: string): s is ScreenId => SCREENS.some((x) => x.id === s);
 
@@ -124,7 +125,8 @@ function StatusPill() {
 
 function Shell() {
   const admin = useAdmin();
-  const builder = useBuilder();
+  // The builder opens the Pages screen (page settings) and comes back to itself (a widget to show).
+  const builder = useBuilder((id) => go(id));
   const [screen, setScreen] = useState<ScreenId>("builder");
   // Publishing can move markdown files into their language's folder.
   useEffect(() => {
@@ -141,6 +143,8 @@ function Shell() {
   // The same per translation: its markdown files may lack a link the originals have.
   const strandedIn = map.translations.filter((t) => t.unreachable.length).map((t) => `in ${languageName(t.code, "en")}, ${t.unreachable.map((p) => `${p.title} (/${p.slug})`).join(", ")}`);
   const brokenLinks = map.broken.length + map.translations.reduce((n, t) => n + t.broken.length, 0);
+  // Links on published pages to an unpublished one (visitors get "page not found").
+  const offlineLinks = map.offline.length + map.translations.reduce((n, t) => n + t.offline.length, 0);
   // Header & layout / Background / Effects edit the whole site, or the own settings of the page the builder
   // (and so the preview) shows. Choosing another page there opens it in the builder too.
   const [scopeKind, setScopeKind] = useState<"site" | "page">("site");
@@ -213,6 +217,8 @@ function Shell() {
   };
 
   const showsPreview = DRAFT_SCREENS.includes(screen);
+  /** Screens with a second side panel to the right of the preview. */
+  const hasRight = screen === "builder" || screen === "pages";
 
   return (
     <>
@@ -249,6 +255,11 @@ function Shell() {
         {SCREENS.map((s) => (
           <button key={s.id} type="button" aria-current={s.id === screen ? "page" : undefined} onClick={() => go(s.id)}>
             {s.label}
+            {s.id === "pages" && (stranded.length > 0 || strandedIn.length > 0 || brokenLinks > 0 || offlineLinks > 0) && (
+              <span className="adm-count is-draft" title="Pages nobody can reach, or links to pages that don't exist or aren't published">
+                ⚠
+              </span>
+            )}
             {s.id === "languages" && missing.length > 0 && (
               <span className="adm-count is-draft" title={missing.map((m) => `${m.name}: ${m.count} missing`).join(", ")}>
                 ⚠
@@ -261,7 +272,7 @@ function Shell() {
         ))}
       </nav>
 
-      {(admin.error || admin.issues.length > 0 || admin.problems.length > 0 || !admin.writable || stranded.length > 0 || strandedIn.length > 0 || brokenLinks > 0) && (
+      {(admin.error || admin.issues.length > 0 || admin.problems.length > 0 || !admin.writable || stranded.length > 0 || strandedIn.length > 0 || brokenLinks > 0 || offlineLinks > 0) && (
         <div className="adm-banners">
           {admin.error && (
             <p className="adm-notice is-bad">
@@ -283,7 +294,7 @@ function Shell() {
               </ul>
             </div>
           )}
-          {(stranded.length > 0 || strandedIn.length > 0 || brokenLinks > 0) && (
+          {(stranded.length > 0 || strandedIn.length > 0 || brokenLinks > 0 || offlineLinks > 0) && (
             <p className="adm-notice is-warn">
               {stranded.length > 0 && (
                 <>
@@ -296,9 +307,14 @@ function Shell() {
                   {brokenLinks === 1 ? "1 link points" : `${brokenLinks} links point`} to a page that doesn&apos;t exist.{" "}
                 </>
               )}
-              {screen !== "builder" && (
-                <button type="button" className="adm-link" onClick={() => go("builder")}>
-                  Show in the builder
+              {offlineLinks > 0 && (
+                <>
+                  {offlineLinks === 1 ? "1 link points" : `${offlineLinks} links point`} to an unpublished page.{" "}
+                </>
+              )}
+              {screen !== "pages" && (
+                <button type="button" className="adm-link" onClick={() => go("pages")}>
+                  Show on the Pages screen
                 </button>
               )}
             </p>
@@ -320,13 +336,14 @@ function Shell() {
       {showsPreview ? (
         <main
           className="adm-work"
-          style={{ gridTemplateColumns: `${panels.widths.left}px auto minmax(0, 1fr)${screen === "builder" ? ` auto ${panels.widths.right}px` : ""}` }}
+          style={{ gridTemplateColumns: `${panels.widths.left}px auto minmax(0, 1fr)${hasRight ? ` auto ${panels.widths.right}px` : ""}` }}
         >
           {builder.dnd(
             <>
               <aside className="adm-panel">
                 {screen === "builder" && builder.outline}
-                {screen !== "builder" && screen !== "languages" && <ScopeBar {...screenProps} />}
+                {screen === "pages" && builder.pagesList}
+                {screen !== "builder" && screen !== "pages" && screen !== "languages" && <ScopeBar {...screenProps} />}
                 {screen === "header-layout" && <HeaderLayoutScreen {...screenProps} />}
                 {screen === "background" && <BackgroundScreen {...screenProps} />}
                 {screen === "effects" && <EffectsScreen {...screenProps} />}
@@ -341,14 +358,14 @@ function Shell() {
                   />
                 )}
               </aside>
-              <Resizer side="left" width={panels.widths.left} label="Resize the left panel" onResize={(w) => panels.set("left", w, screen === "builder")} />
+              <Resizer side="left" width={panels.widths.left} label="Resize the left panel" onResize={(w) => panels.set("left", w, hasRight)} />
               {/* Keep the preview at this position on every draft screen so the iframe is never remounted
                   (which is also why the drag-and-drop context wraps all of them, not just the builder). */}
               <PreviewPane target={builder.previewTarget} drop={builder.previewDrop} editable={screen === "builder"} device={device} onDevice={setDevice} lang={lang} onLang={setLang} />
-              {screen === "builder" && (
+              {hasRight && (
                 <>
                   <Resizer side="right" width={panels.widths.right} label="Resize the settings panel" onResize={(w) => panels.set("right", w, true)} />
-                  <aside className="adm-panel">{builder.inspector}</aside>
+                  <aside className="adm-panel">{screen === "pages" ? builder.pageSettings : builder.inspector}</aside>
                 </>
               )}
             </>
