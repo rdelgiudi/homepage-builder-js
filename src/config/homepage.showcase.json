@@ -7536,7 +7536,7 @@
               "id": "widgets-text",
               "type": "text",
               "icon": "💬",
-              "content": "Each group is a page, and each of its tabs shows one or two widgets with a note on how they are set. Widgets that need keys (Discord, Steam, Overwatch, Twitch) say what is missing until you set them in .env."
+              "content": "Each group is a page, and each of its tabs shows one or two widgets with a note on how they are set. Widgets that need keys (Discord, Steam, Overwatch, Twitch) say what is missing until you set them in .env. With that many tabs, the group pages stretch their tab bar across the whole window (Header & layout → One page → Banner: Full width)."
             },
             {
               "id": "widgets-groups",
@@ -7608,7 +7608,7 @@
       "tabs": [
         {
           "id": "widgets-text-headings-text",
-          "label": "Headings & text",
+          "label": "Text",
           "icon": "🔠",
           "layout": "stack",
           "sections": [
@@ -7774,7 +7774,7 @@
         },
         {
           "id": "widgets-text-skills-timeline",
-          "label": "Skills & timeline",
+          "label": "Skills",
           "icon": "🏷️",
           "layout": "stack",
           "sections": [
@@ -7837,7 +7837,7 @@
         },
         {
           "id": "widgets-text-big-numbers",
-          "label": "Big numbers",
+          "label": "Numbers",
           "icon": "🔢",
           "layout": "stack",
           "sections": [
@@ -7935,7 +7935,12 @@
             }
           ]
         }
-      ]
+      ],
+      "settings": {
+        "banner": {
+          "fullWidth": true
+        }
+      }
     },
     {
       "id": "page-widgets-media",
@@ -8100,7 +8105,7 @@
         },
         {
           "id": "widgets-media-watching-reading",
-          "label": "Watching & reading",
+          "label": "Watching",
           "icon": "📚",
           "layout": "stack",
           "sections": [
@@ -8154,7 +8159,7 @@
         },
         {
           "id": "widgets-media-link-cards",
-          "label": "Link cards",
+          "label": "Links",
           "icon": "🔗",
           "layout": "stack",
           "sections": [
@@ -8245,7 +8250,12 @@
             }
           ]
         }
-      ]
+      ],
+      "settings": {
+        "banner": {
+          "fullWidth": true
+        }
+      }
     },
     {
       "id": "page-widgets-writing",
@@ -8410,7 +8420,12 @@
             }
           ]
         }
-      ]
+      ],
+      "settings": {
+        "banner": {
+          "fullWidth": true
+        }
+      }
     },
     {
       "id": "page-widgets-live",
@@ -8420,7 +8435,7 @@
       "tabs": [
         {
           "id": "widgets-live-clock-countdown",
-          "label": "Clock & countdown",
+          "label": "Clocks",
           "icon": "⏰",
           "layout": "stack",
           "sections": [
@@ -8668,7 +8683,12 @@
             }
           ]
         }
-      ]
+      ],
+      "settings": {
+        "banner": {
+          "fullWidth": true
+        }
+      }
     },
     {
       "id": "page-widgets-gaming",
@@ -8702,7 +8722,7 @@
         },
         {
           "id": "widgets-gaming-rare-achievements",
-          "label": "Rare achievements",
+          "label": "Rarities",
           "icon": "🏆",
           "layout": "stack",
           "sections": [
@@ -8782,7 +8802,7 @@
         },
         {
           "id": "widgets-gaming-play-history",
-          "label": "Play history",
+          "label": "History",
           "icon": "📊",
           "layout": "stack",
           "sections": [
@@ -8808,7 +8828,7 @@
         },
         {
           "id": "widgets-gaming-game-shelf",
-          "label": "Game shelf",
+          "label": "Shelf",
           "icon": "🗂️",
           "layout": "stack",
           "sections": [
@@ -8873,7 +8893,7 @@
         },
         {
           "id": "widgets-gaming-speedruns-tetr-io",
-          "label": "Speedruns & TETR.IO",
+          "label": "Speedruns",
           "icon": "⏱️",
           "layout": "stack",
           "sections": [
@@ -8907,7 +8927,7 @@
         },
         {
           "id": "widgets-gaming-game-servers",
-          "label": "Game servers",
+          "label": "Servers",
           "icon": "🖥️",
           "layout": "stack",
           "sections": [
@@ -8961,7 +8981,12 @@
             }
           ]
         }
-      ]
+      ],
+      "settings": {
+        "banner": {
+          "fullWidth": true
+        }
+      }
     },
     {
       "id": "page-widgets-community",
@@ -9099,7 +9124,7 @@
         },
         {
           "id": "widgets-community-game-suggestions",
-          "label": "Game suggestions",
+          "label": "Suggestions",
           "icon": "🎲",
           "layout": "stack",
           "sections": [
@@ -9126,7 +9151,7 @@
         },
         {
           "id": "widgets-community-support-buttons",
-          "label": "Support & buttons",
+          "label": "Support",
           "icon": "💖",
           "layout": "stack",
           "sections": [
@@ -9232,7 +9257,12 @@
             }
           ]
         }
-      ]
+      ],
+      "settings": {
+        "banner": {
+          "fullWidth": true
+        }
+      }
     },
     {
       "id": "page-looks-backgrounds",
