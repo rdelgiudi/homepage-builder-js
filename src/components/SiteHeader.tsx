@@ -22,6 +22,9 @@ const JUSTIFY = { left: "justify-start", center: "justify-center", right: "justi
 /** A line only as wide as its text: a gradient over the full width would show one end of it. */
 const FIT = { left: "w-fit max-w-full", center: "", right: "w-fit max-w-full ml-auto" };
 
+/** Longer taglines get two lines in a bar (about what fits in one line of 15rem at text-xs). */
+const TAGLINE_ONE_LINE = 36;
+
 /** Site name and/or logo + tagline. */
 export default function SiteHeader({ name, tagline, titleGradient, taglineGradient, banner, variant = "top", homeHref }: SiteHeaderProps) {
   const side = variant === "side";
@@ -84,12 +87,16 @@ export default function SiteHeader({ name, tagline, titleGradient, taglineGradie
     </h1>
   );
 
+  // In a bar a long tagline gets two lines instead of being cut mid-word. The box is two lines tall
+  // whatever the width, because the bar's height must not change while the title makes room
+  // (the brand's width collapses on scroll, and rewrapping would move the page under it).
+  const twoLines = bar && tagline.length > TAGLINE_ONE_LINE;
   return (
     <div className={side ? "space-y-2" : bar ? "min-w-0" : `${TEXT[position]} space-y-3 md:space-y-4`}>
       {heading}
       {banner.showTagline && tagline && (
         <p
-          className={`${bar ? `hidden md:block max-w-[15rem] text-xs truncate ${TEXT[position]} ${position === "center" ? "mx-auto" : position === "right" ? "ml-auto" : ""}` : side ? "text-base" : `text-base md:text-xl ${FIT[position]}`} ${
+          className={`${bar ? `hidden md:block ${twoLines ? "h-8 line-clamp-2 [overflow-wrap:anywhere]" : "truncate"} max-w-[15rem] text-xs ${TEXT[position]} ${position === "center" ? "mx-auto" : position === "right" ? "ml-auto" : ""}` : side ? "text-base" : `text-base md:text-xl ${FIT[position]}`} ${
             taglineGradient.length ? "animate-gradient-text" : "text-gray-600 dark:text-gray-300"
           }`}
           style={gradient(taglineGradient)}
