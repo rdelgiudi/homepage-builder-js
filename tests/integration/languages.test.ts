@@ -193,6 +193,7 @@ describe("languages: publishing splits the markdown files by language", () => {
     const before = await files(c);
     await publish(c, { ...plain, tagline: "x" });
     assert.deepEqual(await files(c), before);
+    await c.json("/api/admin/content", { method: "PUT", json: { file: "notes/about.md", content: "# About\n\nOriginal about, edited." } });
   });
 
   it("moves the originals into the original's folder with the first translation; names and addresses stay", async () => {
@@ -218,6 +219,8 @@ describe("languages: publishing splits the markdown files by language", () => {
     await publish(c, { ...translated, languages: { ...translated.languages, original: "de" } });
     assert.deepEqual(await files(c), ["de/new.md", "de/notes/about.md", "de/notes/deep/a/b/far.md", "de/post.md", "fr/recipe.md", "it/post.md"]);
     assert.match(await about(), /Original about/);
+    const { versions } = (await c.json("/api/admin/content/history?file=de/notes/about.md")).data as { versions: unknown[] };
+    assert.equal(versions.length, 1, "its history followed both moves");
 
     // Main language and translation swapped: nothing moves, and what Italian doesn't have is shown in German.
     await publish(c, { ...plain, languages: { original: "it", translations: [{ code: "de", texts: {} }] } });

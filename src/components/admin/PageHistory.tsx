@@ -114,7 +114,7 @@ export default function PageHistory({ pageId, title }: { pageId: string; title: 
           ))}
           {!history.entries.length && <p className="adm-hint">{history.kept ? "No publish changed this page yet." : "Nothing published yet: the history starts with your first publish."}</p>}
           <p className="adm-hint">
-            From the last {history.kept} publish{history.kept === 1 ? "" : "es"} of the whole site. One entry per publish, not per edit; markdown files (Content screen) aren&apos;t included.
+            From the last {history.kept} publish{history.kept === 1 ? "" : "es"} of the whole site. One entry per publish, not per edit; markdown files have their own history on the Content screen.
           </p>
         </>
       )}

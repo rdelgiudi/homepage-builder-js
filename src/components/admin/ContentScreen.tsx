@@ -9,6 +9,7 @@ import { useAdmin } from "./store";
 import { allSections, mapSections } from "@/lib/pages";
 import { contentLanguages, languageName } from "@/lib/i18n/languages";
 import MarkdownEditor from "./MarkdownEditor";
+import ContentHistory, { DeletedFiles } from "./ContentHistory";
 import { baseName, contentTree, dropTarget, foldersBehind, joinPath, languageView, parentOf, type LanguageFile, type TreeFile, type TreeFolder } from "./content-tree";
 
 /** Markdown widgets (in a config) that show one of `names`. */
@@ -67,6 +68,9 @@ export default function ContentScreen({ initial }: { initial?: ContentTarget | n
   const [renaming, setRenaming] = useState<{ from: string; to: string } | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null);
+
+  /** The open file's earlier versions instead of its preview. */
+  const [showHistory, setShowHistory] = useState(false);
 
   const viewIn = useCallback((d: Disk, code: string) => languageView(d.files, d.folders, languages, code), [languages]);
   const base = useMemo(() => viewIn(disk, original), [viewIn, disk, original]);
@@ -161,6 +165,26 @@ export default function ContentScreen({ initial }: { initial?: ContentTarget | n
     } catch (err) {
       fail(err);
     }
+  };
+
+  /** An earlier version goes into the editor; saving makes it live (and keeps the text it replaces). */
+  const restoreVersion = (content: string, when: string) => {
+    if (dirty && !window.confirm("Replace your unsaved changes with this version?")) return;
+    setText(content);
+    setShowHistory(false);
+    setMessage({ text: `The version of ${when} is in the editor. Save the file to put it back on the site.` });
+  };
+
+  const restored = async (list: { name: string; code: string | null }[]) => {
+    const d = await loadList();
+    const [first] = list;
+    if (!dirty) {
+      // In its own language when only a translation came back.
+      const code = list.every((f) => f.code === first.code) && first.code && languageView(d.files, d.folders, languages, original).codes.includes(first.code) ? first.code : original;
+      setLang(code);
+      await open(d, first.name, code);
+    }
+    setMessage({ text: `Restored ${list.length === 1 ? first.name : `${list.length} files`}. Visitors see ${list.length === 1 ? "it" : "them"} within 5 minutes.` });
   };
 
   const createFile = async () => {
@@ -264,8 +288,8 @@ export default function ContentScreen({ initial }: { initial?: ContentTarget | n
     const translations = own ? base.codes.filter((c) => c !== original && disk.files.some((f) => f.name === `${c}/${doc.name}`)) : [];
     const used = own ? usersOf(config, spellings([doc.name])) : 0;
     const question = own
-      ? `Delete ${doc.name}?${translations.length ? ` Its ${translations.map(inEnglish).join(", ")} translation${translations.length === 1 ? "" : "s"} will be deleted too.` : ""}${used ? ` ${used} Markdown widget${used === 1 ? " uses" : "s use"} it and will show "File not found".` : ""}`
-      : `Delete the ${inEnglish(doc.lang)} translation of ${doc.name}? Visitors will see the original.`;
+      ? `Delete ${doc.name}?${translations.length ? ` Its ${translations.map(inEnglish).join(", ")} translation${translations.length === 1 ? "" : "s"} will be deleted too.` : ""}${used ? ` ${used} Markdown widget${used === 1 ? " uses" : "s use"} it and will show "File not found".` : ""} You can bring it back from “Deleted files”.`
+      : `Delete the ${inEnglish(doc.lang)} translation of ${doc.name}? Visitors will see the original. You can bring it back from “Deleted files”.`;
     if (!window.confirm(question)) return;
     try {
       for (const file of [doc.path, ...translations.map((c) => `${c}/${doc.name}`)]) await api(`content?file=${encodeURIComponent(file)}`, { method: "DELETE" });
@@ -282,7 +306,7 @@ export default function ContentScreen({ initial }: { initial?: ContentTarget | n
     const used = usersOf(config, spellings(inside.map((f) => f.name)));
     const behind = foldersBehind(path, disk.folders, languages, base.codes);
     const what = inside.length ? ` and the ${inside.length} file${inside.length === 1 ? "" : "s"} in it${base.codes.length > 1 ? ", in every language" : ""}` : "";
-    if (!window.confirm(`Delete the folder ${path}${what}?${used ? ` ${used} Markdown widget${used === 1 ? " uses" : "s use"} them and will show "File not found".` : ""}`)) return;
+    if (!window.confirm(`Delete the folder ${path}${what}?${used ? ` ${used} Markdown widget${used === 1 ? " uses" : "s use"} them and will show "File not found".` : ""}${inside.length ? " You can bring the files back from “Deleted files”." : ""}`)) return;
     if (name?.startsWith(`${path}/`) && dirty && !window.confirm("The open file has unsaved changes. Delete anyway?")) return;
     try {
       for (const f of behind) await api(`content?folder=${encodeURIComponent(f)}`, { method: "DELETE" });
@@ -528,6 +552,7 @@ export default function ContentScreen({ initial }: { initial?: ContentTarget | n
             </ul>
           </div>
         )}
+        <DeletedFiles changed={disk} onDisk={disk.files.map((f) => f.name)} languages={languages} writable={writable} onRestored={restored} />
         {!writable && <p className="adm-notice is-warn adm-pad">The content folder is read-only, so files can&apos;t be saved. In Docker, mount src/content without :ro.</p>}
       </aside>
 
@@ -552,6 +577,9 @@ export default function ContentScreen({ initial }: { initial?: ContentTarget | n
             )}
             {message && <span className={message.bad ? "adm-bad" : "adm-muted"}>{message.text}</span>}
             <span className="adm-spacer" />
+            <button type="button" className="adm-btn" aria-pressed={showHistory} onClick={() => setShowHistory(!showHistory)}>
+              {showHistory ? "Show preview" : "History"}
+            </button>
             {doc.state !== "missing" && (
               <button type="button" className="adm-btn is-danger" onClick={removeFile}>
                 {doc.lang === original ? "Delete file" : "Delete translation"}
@@ -568,7 +596,11 @@ export default function ContentScreen({ initial }: { initial?: ContentTarget | n
           )}
           <div className="adm-editor-panes">
             <MarkdownEditor value={text} onChange={setText} key={`${doc.lang}/${name}`} label={`Contents of ${name}`} fileName={name} onSave={save} />
-            <div className="adm-markdown prose prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: html }} />
+            {showHistory ? (
+              <ContentHistory key={`history:${doc.path}`} path={doc.path} text={text} changed={disk} onRestore={restoreVersion} />
+            ) : (
+              <div className="adm-markdown prose prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: html }} />
+            )}
           </div>
         </section>
       )}

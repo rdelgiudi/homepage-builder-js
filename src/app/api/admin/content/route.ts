@@ -3,8 +3,10 @@ import path from "path";
 import matter from "gray-matter";
 import { NextResponse } from "next/server";
 import { readJson, withAdmin } from "@/lib/admin/auth";
+import { contentWriteError } from "@/lib/admin/content-error";
 import { audit } from "@/lib/admin/store";
 import { CONTENT_DIR, MAX_FOLDER_DEPTH, findContentFile, listContent, resolveContentFile, resolveContentFolder } from "@/lib/content";
+import { dropVersions, keepVersion, moveHistory } from "@/lib/content-history";
 import { contentLanguages, contentPlace, type ContentLanguages } from "@/lib/i18n/languages";
 import { removeEmptyFolders } from "@/lib/i18n/organize";
 import { getConfig } from "@/lib/config";
@@ -16,15 +18,6 @@ export const dynamic = "force-dynamic";
 const MAX_BYTES = 200_000;
 const BAD_NAME = `Use a file name ending in .md, optionally inside folders ("blog/hello.md"): letters, numbers, dots, dashes and underscores, at most ${MAX_FOLDER_DEPTH} folders deep.`;
 const BAD_FOLDER = `Use a folder name made of letters, numbers, dots, dashes and underscores ("blog" or "blog/2026"), at most ${MAX_FOLDER_DEPTH} levels deep.`;
-
-/** Turns a write error on a read-only mount into a message that says what to fix. */
-function writeError(err: unknown) {
-  const code = (err as NodeJS.ErrnoException).code;
-  if (code === "EROFS" || code === "EACCES" || code === "EPERM") {
-    return NextResponse.json({ error: "src/content is not writable. If you run in Docker, mount it without :ro." }, { status: 500 });
-  }
-  throw err;
-}
 
 const languages = (): ContentLanguages => contentLanguages((getDraftConfig() ?? getConfig()).languages, getConfig().languages.original);
 
@@ -59,7 +52,7 @@ export const PUT = withAdmin(async (request) => {
     try {
       fs.mkdirSync(dir, { recursive: true });
     } catch (err) {
-      return writeError(err);
+      return contentWriteError(err);
     }
     audit("content.folder", body.folder as string);
     return NextResponse.json({ ok: true });
@@ -70,13 +63,19 @@ export const PUT = withAdmin(async (request) => {
   if (typeof body?.content !== "string") return NextResponse.json({ error: "Missing content." }, { status: 400 });
   if (Buffer.byteLength(body.content) > MAX_BYTES) return NextResponse.json({ error: "File is too large (200 KB max)." }, { status: 413 });
 
+  // The text being replaced goes into the file's history (saving the same text again changes nothing).
+  const file = body.file as string;
+  const before = fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf-8") : null;
+  const replaced = before !== null && before !== body.content ? keepVersion(file) : null;
   try {
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, body.content);
   } catch (err) {
-    return writeError(err);
+    // Nothing was replaced, unless the write stopped halfway (disk full): then the kept text is the only copy.
+    if (replaced !== null && fs.existsSync(filePath) && fs.readFileSync(filePath, "utf-8") === before) dropVersions([replaced]);
+    return contentWriteError(err);
   }
-  audit("content.save", body.file as string);
+  audit("content.save", file);
   return NextResponse.json({ ok: true });
 });
 
@@ -125,36 +124,39 @@ export const PATCH = withAdmin(async (request) => {
     if (!target) return NextResponse.json({ error: BAD_NAME }, { status: 400 });
     if (fs.existsSync(target)) return NextResponse.json({ error: `${t.to} already exists.` }, { status: 409 });
   }
-  moved.push(...translations);
-
   try {
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.renameSync(src, dest);
+    for (const m of moved) moveHistory(m.from, m.to);
     for (const t of translations) {
       const source = resolveContentFile(t.from)!;
       const target = resolveContentFile(t.to)!;
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.renameSync(source, target);
+      moveHistory(t.from, t.to);
       removeEmptyFolders(path.dirname(source));
     }
   } catch (err) {
-    return writeError(err);
+    return contentWriteError(err);
   }
   audit("content.move", `${from} → ${to}`);
-  return NextResponse.json({ ok: true, moved });
+  return NextResponse.json({ ok: true, moved: [...moved, ...translations] });
 });
 
-/** `?file=` deletes a file; `?folder=` deletes a folder with everything in it. */
+/** `?file=` deletes a file; `?folder=` deletes a folder with everything in it. The markdown files' texts are kept (./history). */
 export const DELETE = withAdmin(async (request) => {
   const params = new URL(request.url).searchParams;
   const folder = params.get("folder");
   if (folder !== null) {
     const dir = resolveContentFolder(folder);
     if (!dir) return NextResponse.json({ error: BAD_FOLDER }, { status: 400 });
+    const kept = listContent(folder).files.map((f) => ({ path: resolveContentFile(f.name)!, id: keepVersion(f.name, true) }));
     try {
       fs.rmSync(dir, { recursive: true, force: true });
     } catch (err) {
-      return writeError(err);
+      // What is still there wasn't deleted.
+      dropVersions(kept.filter((k) => fs.existsSync(k.path)).map((k) => k.id));
+      return contentWriteError(err);
     }
     audit("content.delete", `${folder}/`);
     return NextResponse.json({ ok: true });
@@ -162,10 +164,12 @@ export const DELETE = withAdmin(async (request) => {
   const name = params.get("file");
   const filePath = resolveContentFile(name);
   if (!filePath) return NextResponse.json({ error: BAD_NAME }, { status: 400 });
+  const kept = keepVersion(name!, true);
   try {
     fs.rmSync(filePath, { force: true });
   } catch (err) {
-    return writeError(err);
+    dropVersions([kept]);
+    return contentWriteError(err);
   }
   audit("content.delete", name);
   return NextResponse.json({ ok: true });

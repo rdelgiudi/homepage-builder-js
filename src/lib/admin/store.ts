@@ -26,6 +26,15 @@ export function adminDb() {
         note TEXT,
         created_at INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS content_revisions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        file TEXT NOT NULL,
+        content TEXT NOT NULL,
+        deleted INTEGER NOT NULL DEFAULT 0,
+        written_at INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS content_revisions_file ON content_revisions (file, id);
       CREATE TABLE IF NOT EXISTS blocked_visitors (
         visitor_hash TEXT PRIMARY KEY,
         reason TEXT,

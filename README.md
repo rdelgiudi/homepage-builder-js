@@ -628,7 +628,7 @@ The hash (salted scrypt) means the password itself is not stored anywhere — so
 |---|---|
 | **Builder** | Tabs and their widgets. Drag rows to reorder, drag a widget onto a tab to move it, click or drag from the palette to add. Selecting a row opens its settings on the right. |
 | **Header & layout / Background / Effects** | Every other option in `homepage.json`, as forms: for the whole site, or one page's own (the scope switch at the top). |
-| **Content** | Create, edit and delete the markdown files in `src/content/`, with a rendered preview. |
+| **Content** | Create, edit and delete the markdown files in `src/content/`, with a rendered preview. **History** shows the last 50 versions of a file, compared with the current text; restoring puts one into the editor, and saving makes it live. Deleted files and folders can be brought back from **Deleted files**. |
 | **Comments** | Approve, reject, edit, delete; block a visitor; choose whether new comments publish right away or wait for approval; hold comments containing certain words. |
 | **Integrations** | Which environment variables are set (never their values) and whether config, content and data are writable. |
 | **History** | The last 50 published versions. Loading one puts it into the draft. |
@@ -660,7 +660,7 @@ docker compose up --build
 
 Each container runs:
 - WebSocket server + Next.js + Discord presence bot (all in one Node process)
-- Named volume mounted at `/app/data` for everything written at runtime: `visitors.db` (visitor counter, comments, reactions, poll votes, contact messages, game suggestions, recorded play sessions, admin sessions, drafts and history) and `uploads/` (background images and videos). Override the location with `DATA_DIR`.
+- Named volume mounted at `/app/data` for everything written at runtime: `visitors.db` (visitor counter, comments, reactions, poll votes, contact messages, game suggestions, recorded play sessions, admin sessions, drafts, site history and earlier versions of markdown files) and `uploads/` (background images and videos). Override the location with `DATA_DIR`.
 - Bind mounts for `src/config/` and `src/content/` (read-only for the public container, writable for the one serving the admin panel)
 
 The example compose file starts two containers from the same image — the public site and the admin panel — sharing the data volume and the config/content folders, meant to sit behind one hostname with the proxy rule described under *Admin panel*. The comments in the file cover the own-port and single-container alternatives.

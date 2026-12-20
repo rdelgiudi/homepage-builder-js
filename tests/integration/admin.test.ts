@@ -329,8 +329,61 @@ describe("admin panel switched on", () => {
       assert.deepEqual(data.folders, ["notes"]); // emptied by the move, still there
     });
 
+    it("keeps what a save replaces, also across a move", async () => {
+      const put = (file: string, content: string) => admin.json("/api/admin/content", { method: "PUT", json: { file, content } });
+      const versions = async (file: string) => (await admin.json(`/api/admin/content/history?file=${file}`)).data.versions as { id: number; deleted: boolean; bytes: number }[];
+      const text = async (file: string, id: number) => (await admin.json(`/api/admin/content/history?file=${file}&version=${id}`)).data.content;
+
+      await put("log.md", "one");
+      assert.deepEqual(await versions("log.md"), [], "a new file replaces nothing");
+      await put("log.md", "two");
+      await put("log.md", "two");
+      await put("log.md", "three");
+      // Edited by hand: kept as well once the panel replaces it.
+      fs.writeFileSync(path.join(server.dir, "src/content/log.md"), "by hand è");
+      await put("log.md", "four");
+      const list = await versions("log.md");
+      assert.deepEqual(await Promise.all(list.map((v) => text("log.md", v.id))), ["by hand è", "two", "one"]);
+      assert.equal(list[0].bytes, 10);
+
+      assert.equal((await admin.json("/api/admin/content", { method: "PATCH", json: { from: "log.md", to: "kept/log.md" } })).status, 200);
+      assert.equal((await versions("kept/log.md")).length, 3);
+      assert.deepEqual(await versions("log.md"), []);
+      assert.equal((await admin.json("/api/admin/content", { method: "PATCH", json: { from: "kept", to: "moved" } })).status, 200);
+      assert.equal((await versions("moved/log.md")).length, 3, "with its folder too");
+      assert.equal((await admin.json(`/api/admin/content/history?file=other.md&version=${list[0].id}`)).status, 404);
+    });
+
+    it("brings deleted files back, or forgets them", async () => {
+      const history = "/api/admin/content/history";
+      const deleted = async () => ((await admin.json(history)).data.deleted as { name: string }[]).map((f) => f.name);
+      await admin.json("/api/admin/content", { method: "PUT", json: { file: "moved/sub/b.md", content: "b" } });
+      assert.equal((await admin.json("/api/admin/content?folder=moved", { method: "DELETE" })).status, 200);
+      const files = ["moved/log.md", "moved/sub/b.md"];
+      assert.deepEqual((await deleted()).filter((f) => f.startsWith("moved/")).sort(), files);
+
+      // All or nothing.
+      assert.equal((await admin.json(history, { method: "POST", json: { files: [...files, "never.md"] } })).status, 404);
+      assert.ok(!fs.existsSync(path.join(server.dir, "src/content/moved")));
+      assert.equal((await admin.json(history, { method: "POST", json: { files } })).status, 200);
+      assert.equal(fs.readFileSync(path.join(server.dir, "src/content/moved/log.md"), "utf-8"), "four");
+      assert.deepEqual((await deleted()).filter((f) => f.startsWith("moved/")), []);
+      assert.equal((await admin.json(history, { method: "POST", json: { files } })).status, 409, "never over an existing file");
+      assert.equal((await admin.json(history, { method: "DELETE", json: { files } })).status, 409);
+
+      await admin.json("/api/admin/content?folder=moved", { method: "DELETE" });
+      assert.deepEqual((await deleted()).filter((f) => f.startsWith("moved/")).sort(), files, "deleted again");
+      assert.equal(((await admin.json(`${history}?file=moved/sub/b.md`)).data.versions as unknown[]).length, 1, "the same text isn't kept twice");
+      assert.equal((await admin.json(history, { method: "DELETE", json: { files } })).status, 200);
+      assert.deepEqual((await deleted()).filter((f) => f.startsWith("moved/")), []);
+      assert.deepEqual((await admin.json(`${history}?file=moved/log.md`)).data.versions, []);
+      assert.equal((await admin.json(history, { method: "POST", json: { files: ["../x.md"] } })).status, 400);
+      assert.equal((await admin.json(`${history}?file=../x.md`)).status, 400);
+    });
+
     it("needs a session", async () => {
       assert.equal((await new Client(server.url).json("/api/admin/content")).status, 401);
+      assert.equal((await new Client(server.url).json("/api/admin/content/history")).status, 401);
     });
   });
 

@@ -5,6 +5,7 @@
  */
 import fs from "fs";
 import path from "path";
+import { moveHistory } from "@/lib/content-history";
 import { CONTENT_DIR, listContent, resolveContentFile } from "@/lib/content";
 import type { HomepageConfig } from "@/lib/schema/config";
 import { COMMON_LANGUAGES, contentLanguages, contentPlace } from "./languages";
@@ -30,6 +31,7 @@ function moveFile(from: string, to: string): boolean {
   if (!src || !dest || fs.existsSync(dest)) return false;
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.renameSync(src, dest);
+  moveHistory(from, to);
   removeEmptyFolders(path.dirname(src));
   return true;
 }
